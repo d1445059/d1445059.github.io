@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <title>AI 五子棋對戰</title>
+    <style>
+        body { text-align: center; font-family: Arial, sans-serif; background-color: #f0f0f0; }
+        h1 { color: #333; }
+        #status { font-size: 1.2em; margin-bottom: 10px; font-weight: bold; height: 1.5em; }
+        canvas { background-color: #fecb6e; box-shadow: 5px 5px 15px rgba(0,0,0,0.3); cursor: pointer; border-radius: 8px; }
+        button { padding: 10px 20px; font-size: 1em; background-color: #4CAF50; color: white; border: none; border-radius: 5px; cursor: pointer; margin-top: 15px; }
+        button:hover { background-color: #45a049; }
+    </style>
+</head>
+<body>
+
+    <h1>AI 五子棋對戰</h1>
+    <div id="status">輪到：黑子 (玩家)</div>
+    <canvas id="chess" width="450" height="450"></canvas>
+    <br>
+    <button onclick="restartGame()">重新開始</button>
+
+    <script>
+        const canvas = document.getElementById('chess');
+        const context = canvas.getContext('2d');
+        const statusText = document.getElementById('status');
+        
+        const size = 15; // 15x15 棋盤
+        const padding = 15; // 邊距
+        const gridWidth = (canvas.width - padding * 2) / (size - 1); // 格子寬度
+        
+        let board = [];
+        let gameOver = false;
+        let playerTurn = true; // true: 黑子(玩家), false: 白子(AI)
+
+        // 初始化棋盤陣列
+        function initBoard() {
+            for (let i = 0; i < size; i++) {
+                board[i] = [];
+                for (let j = 0; j < size; j++) {
+                    board[i][j] = 0; // 0:空, 1:黑, 2:白
+                }
+            }
+        }
+
+        // 繪製棋盤線條
+        function drawChessboard() {
+            context.clearRect(0, 0, canvas.width, canvas.height);
+            context.strokeStyle = '#8b4513'; // 咖啡色線條
+            for (let i = 0; i < size; i++) {
+                // 橫線
+                context.moveTo(padding, padding + i * gridWidth);
+                context.lineTo(canvas.width - padding, padding + i * gridWidth);
+                // 直線
+                context.moveTo(padding + i * gridWidth, padding);
+                context.lineTo(padding + i * gridWidth, canvas.height - padding);
+            }
+            context.stroke();
+        }
+
+        // 繪製棋子
+        function drawPiece(i, j, color) {
+            context.beginPath();
+            // 計算棋子中心坐標
+            let centerX = padding + i * gridWidth;
+            let centerY = padding + j * gridWidth;
+            context.arc(centerX, centerY, gridWidth * 0.45, 0, 2 * Math.PI); // 半徑
+            context.closePath();
+            
+            // 漸層色，看起來更立體
+            let gradient = context.createRadialGradient(centerX + 2, centerY - 2, gridWidth * 0.45, centerX + 2, centerY - 2, 0);
+            
+            if (color === 1) { // 黑子
+                gradient.addColorStop(0, '#0a0a0a');
+                gradient.addColorStop(1, '#636766');
+            } else { // 白子
+                gradient.addColorStop(0, '#d1d1d1');
+                gradient.addColorStop(1, '#f9f9f9');
+            }
+            context.fillStyle = gradient;
+            context.fill();
+        }
+
+        // 玩家落子邏輯
+        canvas.addEventListener('click', (e) => {
+            if (gameOver || !playerTurn) return;
+
+            // 獲取滑鼠點擊坐標並換算成棋盤索引
+            let rect = canvas.getBoundingClientRect();
+            let x = e.clientX - rect.left;
+            let y = e.clientY - rect.top;
+            let i = Math.round((x - padding) / gridWidth);
+            let j = Math.round((y - padding) / gridWidth);
+
+            // 確保點擊在有效範圍內且該位置沒棋子
+            if (i >= 0 && i < size && j >= 0 && j < size && board[i][j] === 0) {
+                placePiece(i, j, 1);
+                
+                if (!gameOver) {
+                    playerTurn = false;
+                    statusText.innerText = "輪到：白子 (AI思考中...)";
+                    setTimeout(aiMove, 500); // 延遲 0.5 秒讓 AI 落子
+                }
+            }
+        });
+
+        // 落子通用函式
+        function placePiece(i, j, color) {
+            board[i][j] = color;
+            drawPiece(i, j, color);
+            if (checkWin(i, j, color)) {
+                let winner = (color === 1) ? "黑子 (你)" : "白子 (AI)";
+                statusText.innerText = `🏆 遊戲結束，${winner} 獲勝！`;
+                gameOver = true;
+            }
+        }
+
+        // 簡易 AI：找第一個空位落子
+        function aiMove() {
+            if (gameOver) return;
+            
+            let moved = false;
+            // 隨機尋找空位，增加趣味性 (避免每次都下同個地方)
+            for (let tries = 0; tries < 100; tries++) {
+                let i = Math.floor(Math.random() * size);
+                let j = Math.floor(Math.random() * size);
+                if (board[i][j] === 0) {
+                    placePiece(i, j, 2);
+                    moved = true;
+                    break;
+                }
+            }
+
+            // 如果隨機沒找到（理論上不太可能），則依序找
+            if (!moved) {
+                for (let i = 0; i < size; i++) {
+                    for (let j = 0; j < size; j++) {
+                        if (board[i][j] === 0) {
+                            placePiece(i, j, 2);
+                            moved = true;
+                            break;
+                        }
+                    }
+                    if (moved) break;
+                }
+            }
+
+            if (!gameOver) {
+                playerTurn = true;
+                statusText.innerText = "輪到：黑子 (玩家)";
+            }
+        }
+
+        // 檢查獲勝條件
+        function checkWin(i, j, color) {
+            const directions = [
+                [1, 0],  // 水平
+                [0, 1],  // 垂直
+                [1, 1],  // 主對角線
+                [1, -1]  // 副對角線
+            ];
+
+            for (let d = 0; d < directions.length; d++) {
+                let count = 1; // 加上當前剛下的這一顆
+                let [dx, dy] = directions[d];
+
+                // 往一個方向檢查
+                for (let s = 1; s < 5; s++) {
+                    let ni = i + dx * s;
+                    let nj = j + dy * s;
+                    if (ni >= 0 && ni < size && nj >= 0 && nj < size && board[ni][nj] === color) {
+                        count++;
+                    } else {
+                        break;
+                    }
+                }
+
+                // 往相反方向檢查
+                for (let s = 1; s < 5; s++) {
+                    let ni = i - dx * s;
+                    let nj = j - dy * s;
+                    if (ni >= 0 && ni < size && nj >= 0 && nj < size && board[ni][nj] === color) {
+                        count++;
+                    } else {
+                        break;
+                    }
+                }
+
+                if (count >= 5) return true; // 五子連珠！
+            }
+            return false;
+        }
+
+        function restartGame() {
+            initBoard();
+            drawChessboard();
+            gameOver = false;
+            playerTurn = true;
+            statusText.innerText = "輪到：黑子 (玩家)";
+        }
+
+        // 啟動遊戲
+        initBoard();
+        window.onload = drawChessboard;
+
+    </script>
+</body>
+</html>
